@@ -48,6 +48,27 @@ outlier_window_s = 0.25
 map_sessions = ["sweep1", "sweep2"]
 
 # -----------------------------------------------------------------------------
+# Phase 4 — CT processing
+# -----------------------------------------------------------------------------
+[ct]
+file = "CBCT_softmodel_on_support_platform.nii.gz"
+factor = 1                  # 1 = native 0.7 mm voxels (2 = 1.4 mm, faster but loses the small branches)
+material_threshold = 0.0    # 0 = automatic (Otsu); the CBCT is not in HU
+max_ray_mm = 30.0           # enclosure rays (> lumen radius of the main vessel, ~15 mm)
+min_enclosure = 0.8         # fraction of the 26 rays that must hit the wall for a lumen voxel
+wall_mm = 5.0
+prune_mm = 12.0             # skeleton spurs shorter than this are removed
+window_mm = 30.0            # length of the straight stretch used for the measurement plane
+
+# -----------------------------------------------------------------------------
+# Phase 4 — initial probe calibration (values read on `uv run probe-calib preview`)
+# -----------------------------------------------------------------------------
+[probe_geometry]
+tip_sign = 1                # +1: the transducer face is along +u (yellow ticks in the preview)
+tip_distance_mm = 85.0      # marker-3 level -> centre of the transducer face (refraction-corrected estimate)
+lateral_flip = false        # image left/right w.r.t. the probe: ambiguous, resolved in phase 5
+
+# -----------------------------------------------------------------------------
 # ChArUco boards.  Values set to 0 are still unknown: until they are filled in,
 # `uv run intrinsics charuco` falls back to the layout inferred by
 # `uv run intrinsics inspect-board` (square size in arbitrary units: this does
@@ -128,3 +149,88 @@ us = "Ultrasound_recordings/US2"
 realsense = "Video_realsense/Video2"
 iphone_leo = "Video_Iphone_Leonardo/Video2.MOV"
 iphone_lewis = "Video_iphone_Lewis/Video1.MOV"   # NB: Lewis' Video1 is the 17:38:09 clip (= sweep 2)
+
+[registration]
+# Phase 5 - US lumen + platform segmentation and CT<->world registration (sweep 2)
+min_enclosure = 0.6        # 2D enclosure of dark US lumen candidates
+min_area_mm2 = 12.0
+max_depth_mm = 105.0       # lumen components deeper than this are discarded
+min_contrast = 8.0
+min_solidity = 0.8
+min_wall_coverage = 0.45
+track_max_gap = 12         # temporal persistence: link components across <= 12 US frames ...
+track_min_len = 5          # ... and keep tracks with >= 5 members (speckle gaps are isolated)
+track_min_diam_mm = 4.0
+floor_min_depth_mm = 60.0  # search band for the support-platform surface in the US
+floor_max_depth_mm = 155.0
+plate_axis = -1            # CBCT voxel axis of the plate normal (-1 = automatic)
+use_plate = true           # constrain tilt + height with the support platform (US floor <-> CBCT plate)
+floor_weight = 1.0
+loss_scale_mm = 1.5        # soft-L1 scale for point-to-surface residuals
+refine_calibration = false # joint probe-calibration refinement: off (not identifiable, worsens held-out error)
+calib_prior_mm = 10.0
+calib_prior_deg = 8.0
+anchor_step_mm = 10.0      # centreline anchors for the initial search
+yaw_step_deg = 2.0
+n_rotations = 3000         # only used without the platform constraint
+
+[refine]
+# Phase 5b - robust temporal smoothing of the poses + local re-fit of the registration (sweep 2)
+bandwidths_s = [0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.6]  # candidates; chosen on the platform residual only
+rot_scale_mm_per_deg = 1.5   # rotation vs translation in the glitch detector
+biweight_c = 4.685           # Tukey biweight constant (x MAD) for glitch rejection
+# experimental per-frame correction (`refine per-frame`), not used downstream
+sigma_lumen_mm = 1.5
+sigma_floor_mm = 2.0
+sigma_abs_deg = 4.0
+sigma_abs_mm = 8.0
+sigma_rw_deg = 15.0          # random-walk step per sqrt(s)
+sigma_rw_mm = 30.0
+perframe_use_lumen = true
+
+[guidance]
+# Phase 7 - target plane and tolerances
+target = "measurement_plane"   # or "custom" with target_point_mm = [x, y, z], target_normal = [nx, ny, nz], target_radius_mm
+tol_angle_deg = 10.0
+tol_slide_mm = 5.0
+tol_rock_deg = 8.0
+tol_move_mm = 5.0             # translation on the resting plane counted as done
+tol_rot_deg = 8.0             # rotation to the target probe counted as done
+probe_stl = 'DATA/probe/probe_C4-1.stl'   # probe STL: path relative to the project (or absolute, in SINGLE quotes); '' = parametric model
+probe_notch_side = "left"     # image side (screen orientation logo) of the probe's orientation notch, used by the automatic STL alignment
+probe_render_cell_mm = 3.0    # mesh simplification for the 3D widget (rendering only)
+# probe_stl_T_image_model = [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]]   # optional: STL pose in the US image frame (default: automatic)
+
+[visibility]
+# Phase 8 - V = cos(incidence)^p_spec * (1 - nz^2)^(p_oop/2)
+p_spec = 2.0
+p_oop = 1.0
+search_mm = 4.0              # edge search window along the scan line (tolerates registration error)
+edge_margin_mm = 6.0
+point_step = 2
+control_shift_mm = 15.0
+visible_threshold = 3.0      # edge strength (x frame median gradient) counted as a visible edge
+
+[measure]
+# Phase 9
+match_mm = 5.0               # US component centroid within this distance of the CT cut
+min_true_diameter_mm = 8.0
+max_alpha_deg = 70.0         # beyond this the cut is a longitudinal view
+max_axis_offset_frac = 0.3   # cut centroid within 0.3 D of the centreline (excludes grazing cuts)
+
+[score]
+# Phase 10 - weights of the geometric mean and thresholds of the feedback rules
+w_plane = 0.3
+w_vis = 0.2
+w_cnr = 0.25
+w_edge = 0.25
+sigma_angle_deg = 15.0
+sigma_dist_mm = 15.0
+cnr_scale = 1.5
+floor = 0.02
+th_angle_deg = 10.0
+th_dist_mm = 5.0
+th_obliquity_deg = 20.0
+th_vis = 0.3
+th_cnr = 1.0
+th_edge = 0.4

@@ -12,6 +12,8 @@ dependencies = [
     "scipy>=1.11",
     "matplotlib>=3.8",
     "tqdm>=4.66",
+    "nibabel>=5.2",
+    "scikit-image>=0.23",
 ]
 
 # One console command per phase. Every new phase adds its own entry here
@@ -22,6 +24,15 @@ inventory = "scripts.phase0_inventory.cli:main"
 intrinsics = "scripts.phase1_intrinsics.cli:main"
 temporal-sync = "scripts.phase2_temporal_sync.cli:main"
 tracking = "scripts.phase3_tracking.cli:main"
+ct = "scripts.phase4_ct_calib.ct_cli:main"
+probe-calib = "scripts.phase4_ct_calib.probe_cli:main"
+registration = "scripts.phase5_registration.cli:main"
+refine = "scripts.phase5b_refine.cli:main"
+overlay = "scripts.phase6_overlay.cli:main"
+guidance = "scripts.phase7_guidance.cli:main"
+visibility = "scripts.phase8_visibility.cli:main"
+measure = "scripts.phase9_measure.cli:main"
+score = "scripts.phase10_score.cli:main"
 
 [build-system]
 requires = ["setuptools>=68"]
