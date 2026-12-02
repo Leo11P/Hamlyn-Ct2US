@@ -1,0 +1,130 @@
+# =============================================================================
+# Hamlyn-Ct2US — project configuration
+# All relative paths are resolved against [paths].data_dir (itself relative to
+# the repository root unless absolute).
+# =============================================================================
+
+[paths]
+data_dir = "DATA"        # git-ignored
+output_dir = "outputs"   # git-ignored, every phase writes in outputs/<phase>/
+
+# sessions processed when a command is given `--session all` (the default)
+active_sessions = ["sweep2"]
+
+# -----------------------------------------------------------------------------
+# Ultrasound scanner (convex C4-1, Abd/General preset)
+# -----------------------------------------------------------------------------
+[us]
+depth_mm = 160.0                 # depth setting shown on screen ("16.0 cm")
+speed_of_sound_scanner = 1540.0  # m/s assumed by the scanner
+speed_of_sound_medium = 1482.0   # m/s, water at ~20 °C (phantom is immersed)
+
+# -----------------------------------------------------------------------------
+# ArUco markers glued on the four sides of the probe
+# -----------------------------------------------------------------------------
+[probe_markers]
+dictionary = "DICT_4X4_50"
+ids = [1, 2, 3, 4]
+length_mm = 14.0                 # black square side
+
+# -----------------------------------------------------------------------------
+# Phase 3 — probe tracking
+# -----------------------------------------------------------------------------
+[tracking]
+reference_marker = 3        # probe frame = frame of this marker
+detect_max_width = 1920     # wider frames (4K) are down-scaled for detection, corners refined at full res
+roi_min_side_px = 40.0      # ROI re-detection up-samples so that markers reach this size
+max_upsample = 3.0
+klt_max_gap = 15            # max consecutive frames bridged by KLT
+ambiguity_ratio = 0.6       # IPPE error ratio above which a single-marker pose is ambiguous
+reproj_max_px = 2.0         # frames above this reprojection error are flagged and not used
+small_marker_px = 15.0
+map_min_side_px = 15.0      # min marker side for poses used to build the marker map
+link_min_weight = 1.5       # min support of a link to enter the marker map (weak links are reported)
+smooth_sigma_s = 0.06       # Gaussian kernel of the pose smoother
+max_gap_s = 0.25            # gaps longer than this split the track (no interpolation across)
+outlier_window_s = 0.25
+# sessions used to build the marker map (probe geometry, independent of the session analysed)
+map_sessions = ["sweep1", "sweep2"]
+
+# -----------------------------------------------------------------------------
+# ChArUco boards.  Values set to 0 are still unknown: until they are filled in,
+# `uv run intrinsics charuco` falls back to the layout inferred by
+# `uv run intrinsics inspect-board` (square size in arbitrary units: this does
+# NOT affect the intrinsics, only the scale of the board poses).
+# -----------------------------------------------------------------------------
+[boards.charuco_4x4]             # large printed board (iPhone Calibration_big.MOV, 17:39:50)
+dictionary = "DICT_4X4_50"
+squares_x = 0
+squares_y = 0
+square_mm = 0.0
+marker_mm = 0.0
+legacy = false
+
+[boards.charuco_5x5]             # small board on the white paddle (iPhone Calibration_small.MOV, 17:40:42)
+dictionary = "DICT_5X5_100"
+squares_x = 0
+squares_y = 0
+square_mm = 0.0
+marker_mm = 0.0
+legacy = false
+
+# -----------------------------------------------------------------------------
+# Cameras.  Pixel coordinates always refer to frames as DECODED from the file
+# (no display-rotation applied: iPhone clips are stored rotated by 180°).
+# -----------------------------------------------------------------------------
+[cameras.realsense]
+kind = "realsense"
+model = "D435 / D435i (D430 series), RGB sensor"
+width = 1280
+height = 720
+# factory intrinsics were not saved: use the datasheet FOV (69.4° x 42.5°) ->
+#   uv run intrinsics manual --camera realsense --hfov 69.4 --vfov 42.5
+# videos for the (experimental, biased) marker self-calibration
+selfcal_videos = [
+    "Video_realsense/capture_realsense_20261130_173539.mp4",
+    "Video_realsense/Video1.mp4",
+    "Video_realsense/capture_realsense_20261130_173706.mp4",
+    "Video_realsense/Video2.mp4",
+]
+
+[cameras.iphone_leo]
+kind = "iphone"
+width = 3840
+height = 2160
+charuco_videos = [
+    { video = "Video_Iphone_Leonardo/Calibration_big.MOV", board = "charuco_4x4" },
+    { video = "Video_Iphone_Leonardo/Calibration_small.MOV", board = "charuco_5x5" },
+]
+
+[cameras.iphone_lewis]           # Lewis' iPhone 15, 1080p ~30 fps
+kind = "iphone"
+width = 1920
+height = 1080
+charuco_videos = [
+    { video = "Video_iphone_Lewis/Calibration_big.MOV", board = "charuco_4x4" },
+    { video = "Video_iphone_Lewis/Calibration_small.MOV", board = "charuco_5x5" },
+]
+
+# -----------------------------------------------------------------------------
+# Sessions = synchronised acquisitions.  Each stream is either "us" or the name
+# of a camera above.  An entry is either
+#   * a path: the video file, or a stem shared by <stem>.mp4 + <stem>.csv, or
+#   * a table { video = "...", csv = "..." } when the names differ.
+# US / RealSense need the CSV (per-frame unix_time); iPhones use the .MOV metadata.
+# -----------------------------------------------------------------------------
+[sessions.sweep1]
+description = "Sweep 1 (17:36:08). iPhone_leo = side view through the tank wall (probe markers not visible)."
+[sessions.sweep1.streams]
+us = "Ultrasound_recordings/US1"
+realsense = "Video_realsense/Video1"
+iphone_leo = "Video_Iphone_Leonardo/Video1.MOV"
+iphone_lewis = "Video_iphone_Lewis/Video2.MOV"   # NB: Lewis' Video2 is the 17:36:10 clip (= sweep 1)
+
+[sessions.sweep2]
+description = "Sweep 2 (17:38:09). iPhone_leo = top view, probe markers 2/3 visible; iPhone_lewis = view through the short tank wall."
+[sessions.sweep2.streams]
+us = "Ultrasound_recordings/US2"
+realsense = "Video_realsense/Video2"
+iphone_leo = "Video_Iphone_Leonardo/Video2.MOV"
+iphone_lewis = "Video_iphone_Lewis/Video1.MOV"   # NB: Lewis' Video1 is the 17:38:09 clip (= sweep 2)

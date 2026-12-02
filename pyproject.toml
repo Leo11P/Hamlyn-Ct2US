@@ -1,0 +1,34 @@
+[project]
+name = "hamlyn-ct2us"
+version = "0.1.0"
+description = "CT-to-ultrasound fusion for training: camera-based probe tracking, calibration and CT/US registration on a vascular phantom."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Leonardo Passoni" }]
+dependencies = [
+    "numpy>=1.26",
+    "opencv-contrib-python>=4.10",
+    "av>=12.0",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+    "tqdm>=4.66",
+]
+
+# One console command per phase. Every new phase adds its own entry here
+# (and in main.py), e.g.  `uv run tracking ...`, `uv run registration ...`.
+[project.scripts]
+ct2us = "main:main"
+inventory = "scripts.phase0_inventory.cli:main"
+intrinsics = "scripts.phase1_intrinsics.cli:main"
+temporal-sync = "scripts.phase2_temporal_sync.cli:main"
+tracking = "scripts.phase3_tracking.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = ["main"]
+
+[tool.setuptools.packages.find]
+include = ["scripts*"]

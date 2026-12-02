@@ -1,0 +1,33 @@
+# ---- data: NEVER commit -------------------------------------------------
+DATA/
+data/
+outputs/
+# belt and braces: raw media / volumes anywhere in the tree
+*.mp4
+*.MP4
+*.mov
+*.MOV
+*.avi
+*.nii
+*.nii.gz
+*.nrrd
+*.dcm
+*.npz
+*.npy
+
+# ---- python / uv ----------------------------------------------------------
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# ---- editors / OS ---------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
